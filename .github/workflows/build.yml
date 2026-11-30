@@ -29,7 +29,6 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('fs');
-          const path = require('path');
 
           const candidates = [
             'public/manifest.json',
@@ -49,6 +48,10 @@ jobs:
             fs.readFileSync(file, 'utf8')
           );
 
+          manifest.id = 'lee99_remnote_widget_sync';
+          manifest.name = 'RemNote Widget Sync';
+          manifest.author = 'lee99-proj';
+          manifest.description = 'Synchronize flashcard review statistics with a personal home screen widget.';
           manifest.repoUrl =
             'https://github.com/lee99-proj/remnote-widget-sync';
 
@@ -59,10 +62,11 @@ jobs:
 
           fs.writeFileSync(
             'README.md',
-            '# RemNote Widget Sync\n\nPrivate review statistics synchronization plugin.'
+            '# RemNote Widget Sync\n\nPersonal flashcard review statistics synchronization plugin.'
           );
 
           console.log('Configured:', file);
+          console.log(JSON.stringify(manifest, null, 2));
           NODE
 
       - name: Build plugin
