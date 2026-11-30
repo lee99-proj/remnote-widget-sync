@@ -1,45 +1,76 @@
-import { declareIndexPlugin, type ReactRNPlugin, WidgetLocation } from '@remnote/plugin-sdk';
-import '../style.css';
-import '../index.css'; // import <widget-name>.css
+import {
+  declareIndexPlugin,
+  ReactRNPlugin,
+} from '@remnote/plugin-sdk';
 
-async function onActivate(plugin: ReactRNPlugin) {
-  // Register settings
-  await plugin.settings.registerStringSetting({
-    id: 'name',
-    title: 'What is your Name?',
-    defaultValue: 'Bob',
-  });
+const ENDPOINT =
+  'https://remnote-widget-sync.lilivu1494.workers.dev/stats';
 
-  await plugin.settings.registerBooleanSetting({
-    id: 'pizza',
-    title: 'Do you like pizza?',
-    defaultValue: true,
-  });
+let timer: ReturnType<typeof setInterval> | undefined;
+let running = false;
 
-  await plugin.settings.registerNumberSetting({
-    id: 'favorite-number',
-    title: 'What is your favorite number?',
-    defaultValue: 42,
-  });
+async function sync(plugin: ReactRNPlugin) {
+  if (running) return;
+  running = true;
 
-  // A command that inserts text into the editor if focused.
-  await plugin.app.registerCommand({
-    id: 'editor-command',
-    name: 'Editor Command',
-    action: async () => {
-      plugin.editor.insertPlainText('Hello World!');
-    },
-  });
+  try {
+    const token = await plugin.settings.getSetting<string>(
+      'sync-token'
+    );
 
-  // Show a toast notification to the user.
-  await plugin.app.toast("I'm a toast!");
+    if (!token || !token.trim()) return;
 
-  // Register a sidebar widget.
-  await plugin.app.registerWidget('sample_widget', WidgetLocation.RightSidebar, {
-    dimensions: { height: 'auto', width: '100%' },
-  });
+    const response = await fetch(ENDPOINT, {
+      method: 'GET',
+      headers: {
+        Authorization: 'Bearer ' + token.trim(),
+      },
+    });
+
+    if (response.status !== 200 &&
+        response.status !== 404) {
+      throw new Error('HTTP ' + response.status);
+    }
+
+    console.log('[Widget Sync] Connected');
+
+    console.log(
+      '[Widget Sync] Card API:',
+      typeof (plugin.card as any).getAll
+    );
+
+    console.log(
+      '[Widget Sync] Queue API:',
+      typeof (plugin as any).queue?.getNumRemainingCards
+    );
+
+  } catch (error) {
+    console.error('[Widget Sync]', error);
+  } finally {
+    running = false;
+  }
 }
 
-async function onDeactivate(_: ReactRNPlugin) {}
+async function onActivate(plugin: ReactRNPlugin) {
+  await plugin.settings.registerStringSetting({
+    id: 'sync-token',
+    title: 'Cloudflare Sync Token',
+    description: 'Private authentication token for Widget Sync.',
+    defaultValue: '',
+  });
+
+  timer = setInterval(() => {
+    void sync(plugin);
+  }, 60000);
+
+  void sync(plugin);
+}
+
+async function onDeactivate(plugin: ReactRNPlugin) {
+  if (timer !== undefined) {
+    clearInterval(timer);
+    timer = undefined;
+  }
+}
 
 declareIndexPlugin(onActivate, onDeactivate);
