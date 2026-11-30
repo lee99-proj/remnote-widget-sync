@@ -25,6 +25,46 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Configure plugin manifest
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const path = require('path');
+
+          const candidates = [
+            'public/manifest.json',
+            'manifest.json',
+            'src/manifest.json'
+          ];
+
+          const file = candidates.find(
+            p => fs.existsSync(p)
+          );
+
+          if (!file) {
+            throw new Error('Manifest not found');
+          }
+
+          const manifest = JSON.parse(
+            fs.readFileSync(file, 'utf8')
+          );
+
+          manifest.repoUrl =
+            'https://github.com/lee99-proj/remnote-widget-sync';
+
+          fs.writeFileSync(
+            file,
+            JSON.stringify(manifest, null, 2)
+          );
+
+          fs.writeFileSync(
+            'README.md',
+            '# RemNote Widget Sync\n\nPrivate review statistics synchronization plugin.'
+          );
+
+          console.log('Configured:', file);
+          NODE
+
       - name: Build plugin
         run: npm run build
 
